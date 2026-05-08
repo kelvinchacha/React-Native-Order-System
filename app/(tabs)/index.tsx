@@ -1,98 +1,152 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { 
+  View, 
+  Text, 
+  TextInput, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Alert, 
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  TouchableWithoutFeedback,
+  Keyboard,
+  ScrollView // Tumia ScrollView kuzuia clipping
+} from 'react-native';
+import { useOda } from '../../src/hooks/useOda';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; // MUHIMU
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function PostOdaScreen() {
+  const { addOda } = useOda();
+  const insets = useSafeAreaInsets(); // Pata vipimo vya Safe Area
+  
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ meza: '', chakula: '' });
 
-export default function HomeScreen() {
+  const handleTumaOda = async () => {
+    if (!form.meza || !form.chakula) {
+      Alert.alert("Required Fields", "Please enter both table number and meal name.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await addOda({ 
+        meza: form.meza, 
+        chakula: form.chakula, 
+        status: 'Pending' 
+      });
+      
+      Alert.alert("Success", "Order sent successfully.");
+      setForm({ meza: '', chakula: '' });
+    } catch (error) {
+      Alert.alert("Connection Failed", "Unable to reach the server.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        {/* 
+            Tumia ScrollView ili content isipotee (clip) 
+            kwenye simu ndogo au kioo kikiwa na Notch/Status Bar nyeusi 
+        */}
+        <ScrollView 
+          contentContainerStyle={[
+            styles.scrollInner, 
+            { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Brand Header */}
+          <View style={styles.header}>
+            <View style={styles.iconCircle}>
+              <FontAwesome5 name="utensils" size={24} color="#007AFF" />
+            </View>
+            <Text style={styles.title}>Place Order</Text>
+            <Text style={styles.subtitle}>Enter details for the kitchen staff</Text>
+          </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+          {/* Form Section */}
+          <View style={styles.form}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Table Number</Text>
+              <TextInput 
+                style={styles.input}
+                placeholder="e.g., 05"
+                placeholderTextColor="#A9A9AC"
+                value={form.meza}
+                onChangeText={(t) => setForm({...form, meza: t})}
+                keyboardType="numeric"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Meal Name</Text>
+              <TextInput 
+                style={styles.input}
+                placeholder="e.g., Beef Pilau"
+                placeholderTextColor="#A9A9AC"
+                value={form.chakula}
+                onChangeText={(t) => setForm({...form, chakula: t})}
+              />
+            </View>
+
+            <TouchableOpacity 
+              style={[styles.btn, loading && styles.btnDisabled]} 
+              onPress={handleTumaOda}
+              disabled={loading}
+              activeOpacity={0.7}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={styles.btnText}>Send to Kitchen</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: { 
+    flex: 1, 
+    backgroundColor: '#F2F2F7' 
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  scrollInner: {
+    paddingHorizontal: 24,
+    flexGrow: 1,
+    justifyContent: 'center', // Hii sasa itafanya kazi vizuri ndani ya ScrollView
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  // ... (Styles zako zingine zote ziko sawa)
+  header: { alignItems: 'center', marginBottom: 40 },
+  iconCircle: {
+    width: 64, height: 64, borderRadius: 32,
+    backgroundColor: '#FFFFFF', justifyContent: 'center',
+    alignItems: 'center', marginBottom: 16,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1, shadowRadius: 8, elevation: 3,
   },
+  title: { fontSize: 28, fontWeight: '700', color: '#000', letterSpacing: -0.5 },
+  subtitle: { fontSize: 15, color: '#8E8E93', marginTop: 4 },
+  form: { 
+    backgroundColor: '#FFFFFF', padding: 24, borderRadius: 20,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05, shadowRadius: 12, elevation: 2,
+  },
+  inputGroup: { marginBottom: 20 },
+  label: { fontSize: 13, fontWeight: '600', color: '#000', marginBottom: 8, textTransform: 'uppercase' },
+  input: { backgroundColor: '#F2F2F7', borderRadius: 12, padding: 16, fontSize: 17, color: '#000' },
+  btn: { backgroundColor: '#007AFF', padding: 18, borderRadius: 14, alignItems: 'center', marginTop: 10 },
+  btnDisabled: { backgroundColor: '#A9A9AC' },
+  btnText: { color: '#fff', fontWeight: '600', fontSize: 17 }
 });
